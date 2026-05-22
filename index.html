@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khan Neural Systems — The Architecture of Automation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #08090b;
+            --bg-onyx: #0d0f12;
+            --bg-charcoal: #14161a;
+            --bg-card: #181a1f;
+            --bg-card-hover: #1c1f25;
+            --border-subtle: #1e2128;
+            --border-glow: rgba(0, 224, 255, 0.25);
+            --cyan: #00e0ff;
+            --cyan-bright: #00f5ff;
+            --cyan-dim: #00b8d4;
+            --cyan-glow: rgba(0, 224, 255, 0.4);
+            --cyan-glow-strong: rgba(0, 240, 255, 0.7);
+            --text-primary: #e8eaed;
+            --text-secondary: #b0b5bd;
+            --text-tertiary: #6b7280;
+            --text-muted: #515860;
+            --white: #f0f0f0;
+            --danger: #ff4d6a;
+            --success: #00e676;
+            --warning: #ffab40;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            --radius-sm: 6px;
+            --radius: 10px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+            --transition-fast: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-smooth: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-slow: 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+            --shadow-cyan: 0 0 30px rgba(0, 224, 255, 0.12), 0 0 60px rgba(0, 224, 255, 0.05);
+            --shadow-cyan-strong: 0 0 40px rgba(0, 224, 255, 0.2), 0 0 80px rgba(0, 224, 255, 0.08);
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 16px rgba(0, 0, 0, 0.35);
+            --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.55), 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border-glow);
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            line-height: 1.6;
+            min-height: 100vh;
+            overflow-x: hidden;
+            letter-spacing: -0.01em;
+        }
+
+        /* ─── BACKGROUND TEXTURE ─────────────────────────── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(0, 224, 255, 0.03) 0%, transparent 70%),
+                radial-gradient(ellipse at 85% 20%, rgba(0, 200, 240, 0.02) 0%, transparent 55%),
+                radial-gradient(ellipse at 15% 60%, rgba(0, 180, 220, 0.025) 0%, transparent 55%),
+                radial-gradient(ellipse at 70% 80%, rgba(0, 224, 255, 0.015) 0%, transparent 50%);
+            background-color: var(--bg-deep);
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.008) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.008) 1px, transparent 1px);
+            background-size: 48px 48px;
+            background-position: center center;
+        }
+
+        /* ─── SCROLLBAR ─────────────────────────────────── */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-onyx);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-subtle);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3a3d45;
+        }
+
+        /* ─── SELECTION ─────────────────────────────────── */
+        ::selection {
+            background: var(--cyan-glow);
+            color: var(--bg-deep);
+        }
+
+        /* ─── CONTAINER ─────────────────────────────────── */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 28px;
+        }
+        .container--narrow {
+            max-width: 900px;
+        }
+        .container--wide {
+            max-width: 1320px;
+        }
+
+        /* NAVIGATION */
+        .site-nav {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            background: rgba(8, 9, 11, 0.84);
+            border-bottom: 1px solid rgba(0, 224, 255, 0.12);
+            backdrop-filter: blur(16px);
+        }
+        .site-nav__inner {
+            min-height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+        }
+        .site-nav__brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--white);
+            text-decoration: none;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+        .site-nav__mark {
+            width: 34px;
+            height: 34px;
+            border: 1px solid var(--border-glow);
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            color: var(--cyan);
+            background: rgba(0, 224, 255, 0.06);
+            box-shadow: 0 0 24px rgba(0, 224, 255, 0.12);
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+        .site-nav__links {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .site-nav__link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.86rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            padding: 10px 12px;
+            border-radius: 999px;
+            transition: color var(--transition-fast), background var(--transition-fast);
+        }
+        .site-nav__link:hover,
+        .site-nav__link:focus-visible {
+            color: var(--cyan-bright);
+            background: rgba(0, 224, 255, 0.07);
+            outline: none;
+        }
+        .site-nav__cta {
+            padding: 11px 18px;
+            font-size: 0.84rem;
+        }
+        .site-nav__links .site-nav__cta {
+            padding: 11px 18px;
+            color: #000;
+        }
+        .site-nav__toggle {
+            display: none;
+            width: 42px;
+            height: 42px;
+            border: 1px solid var(--border-glow);
+            border-radius: 50%;
+            background: rgba(0, 224, 255, 0.05);
+            color: var(--white);
+            cursor: pointer;
+            place-items: center;
+        }
+        .site-nav__toggle-lines,
+        .site-nav__toggle-lines::before,
+        .site-nav__toggle-lines::after {
+            width: 18px;
+            height: 2px;
+            border-radius: 999px;
+            background: currentColor;
+            display: block;
+            position: relative;
+            transition: transform var(--transition-fast), opacity var(--transition-fast);
+        }
+        .site-nav__toggle-lines::before,
+        .site-nav__toggle-lines::after {
+            content: '';
+            position: absolute;
+            left: 0;
+        }
+        .site-nav__toggle-lines::before {
+            top: -6px;
+        }
+        .site-nav__toggle-lines::after {
+            top: 6px;
+        }
+        .site-nav--open .site-nav__toggle-lines {
+            transform: rotate(45deg);
+        }
+        .site-nav--open .site-nav__toggle-lines::before {
+            transform: translateY(6px) rotate(90deg);
+        }
+        .site-nav--open .site-nav__toggle-lines::after {
+            opacity: 0;
+        }
+
+        /* ─── SECTION SPACING ───────────────────────────── */
+        .section {
+            padding: 80px 0;
+            position: relative;
+            z-index: 1;
+        }
+        .section--hero {
+            padding: 100px 0 70px;
+            min-height: 85vh;
+            display: flex;
+            align-items: center;
+        }
+        .section--vault {
+            padding: 60px 0 90px;
+        }
+        .section--pillars {
+            padding: 70px 0 90px;
+        }
+        .section--closing {
+            padding: 80px 0 100px;
+        }
+
+        /* ─── SECTION DIVIDERS ──────────────────────────── */
+        .section-divider {
+            position: relative;
+            z-index: 1;
+            height: 1px;
+            background: linear-gradient(90deg,
+                    transparent 0%,
+                    var(--border-subtle) 20%,
+                    var(--border-glow) 50%,
+                    var(--border-subtle) 80%,
+                    transparent 100%);
+            margin: 0 auto;
+            max-width: 800px;
+        }
+
+        /* ─── TYPOGRAPHY ────────────────────────────────── */
+        .heading-xl {
+            font-family: var(--font-sans);
+            font-weight: 900;
+            font-size: clamp(2.6rem, 6vw, 5rem);
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            color: var(--white);
+            text-transform: uppercase;
+        }
+        .heading-lg {
+            font-family: var(--font-sans);
+            font-weight: 800;
+            font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+            line-height: 1.15;
+            letter-spacing: -0.025em;
+            color: var(--white);
+        }
+        .heading-md {
+            font-family: var(--font-sans);
+            font-weight: 700;
+            font-size: clamp(1.3rem, 2.2vw, 1.7rem);
+            line-height: 1.25;
+            letter-spacing: -0.015em;
+            color: var(--text-primary);
+        }
+        .heading-sm {
+            font-family: var(--font-sans);
+            font-weight: 600;
+            font-size: 1rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--cyan);
+        }
+        .text-body {
+            font-size: 1.05rem;
+            line-height: 1.7;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+        .text-body--lg {
+            font-size: 1.2rem;
+            line-height: 1.65;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+        .text-mono {
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            letter-spacing: 0.03em;
+            color: var(--text-tertiary);
+        }
+        .text-mono--cyan {
+            color: var(--cyan-dim);
+        }
+
+        /* ─── CYAN TEXT HIGHLIGHT ───────────────────────── */
+        .highlight-cyan {
+            color: var(--cyan);
+            font-weight: inherit;
+        }
+        .highlight-glow {
+            text-shadow: 0 0 30px var(--cyan-glow), 0 0 60px var(--cyan-glow);
+        }
+
+        /* ─── BUTTONS ───────────────────────────────────── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 30px;
+            font-family: var(--font-sans);
+            font-weight: 600;
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all var(--transition-smooth);
+            text-decoration: none;
+            border: none;
+            position: relative;
+            white-space: nowrap;
+            line-height: 1;
+        }
+        .btn--primary {
+            background: var(--cyan);
+            color: #000;
+            box-shadow: var(--shadow-cyan);
+        }
+        .btn--primary:hover {
+            background: var(--cyan-bright);
+            box-shadow: var(--shadow-cyan-strong);
+            transform: translateY(-2px);
+        }
+        .btn--primary:active {
+            transform: translateY(0);
+            box-shadow: var(--shadow-cyan);
+        }
+        .btn--outline {
+            background: transparent;
+            color: var(--cyan);
+            border: 1.5px solid var(--border-glow);
+            box-shadow: 0 0 0 0 transparent;
+        }
+        .btn--outline:hover {
+            border-color: var(--cyan);
+            box-shadow: var(--shadow-cyan);
+            background: rgba(0, 224, 255, 0.04);
+            transform: translateY(-2px);
+        }
+        .btn--outline:active {
+            transform: translateY(0);
+        }
+        .btn--lg {
+            padding: 17px 38px;
+            font-size: 1.05rem;
+            letter-spacing: 0.03em;
+        }
+
+        /* ─── PULSE DOT ─────────────────────────────────── */
+        .pulse-dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--cyan);
+            box-shadow: 0 0 8px var(--cyan-glow-strong), 0 0 20px var(--cyan-glow);
+            animation: pulse-dot 2s ease-in-out infinite;
+            margin-right: 6px;
+            vertical-align: middle;
+            position: relative;
+            top: -1px;
+        }
+        @keyframes pulse-dot {
+            0%,
+            100% {
+                box-shadow: 0 0 8px var(--cyan-glow-strong), 0 0 20px var(--cyan-glow);
+            }
+            50% {
+                box-shadow: 0 0 16px var(--cyan-glow-strong), 0 0 38px var(--cyan-glow), 0 0 55px rgba(0, 240, 255, 0.35);
+            }
+        }
+
+        /* ─── HERO SECTION ──────────────────────────────── */
+        .hero {
+            text-align: center;
+        }
+        .hero__badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0, 224, 255, 0.06);
+            border: 1px solid var(--border-glow);
+            border-radius: 50px;
+            padding: 8px 18px;
+            margin-bottom: 32px;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            letter-spacing: 0.06em;
+            color: var(--cyan-dim);
+            text-transform: uppercase;
+        }
+        .hero__headline {
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .hero__headline .highlight-cyan {
+            display: inline-block;
+            position: relative;
+        }
+        .hero__subheadline {
+            max-width: 640px;
+            margin: 0 auto 36px;
+            font-size: 1.15rem;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+        .hero__price-tag {
+            display: inline-block;
+            font-family: var(--font-mono);
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--cyan-bright);
+            background: rgba(0, 224, 255, 0.07);
+            border: 1px solid var(--border-glow);
+            border-radius: 8px;
+            padding: 8px 18px;
+            margin-bottom: 10px;
+            letter-spacing: 0.02em;
+            text-shadow: 0 0 20px var(--cyan-glow);
+        }
+        .hero__actions {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        /* ─── SECTION HEADER ────────────────────────────── */
+        .section-header {
+            text-align: center;
+            margin-bottom: 56px;
+        }
+        .section-header__overline {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--cyan-dim);
+            margin-bottom: 12px;
+            display: block;
+        }
+        .section-header__title {
+            margin-bottom: 12px;
+        }
+        .section-header__subtitle {
+            max-width: 560px;
+            margin: 0 auto;
+            color: var(--text-tertiary);
+            font-size: 0.95rem;
+        }
+
+        /* ─── VIDEO GRID ────────────────────────────────── */
+        /* .video-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        } */
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 1100px) {
+            .video-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 18px;
+            }
+        }
+        @media (max-width: 600px) {
+            .video-grid {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+        }
+
+        .video-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            transition: all var(--transition-smooth);
+            cursor: pointer;
+            position: relative;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+        }
+        .video-card:hover {
+            border-color: var(--border-glow);
+            box-shadow: var(--shadow-card-hover);
+            transform: translateY(-4px);
+            background: var(--bg-card-hover);
+        }
+        .video-card__player {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            background: #0a0c10;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .video-card__player-inner {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background:
+                radial-gradient(ellipse at center, rgba(0, 224, 255, 0.06) 0%, transparent 70%),
+                #0a0c10;
+            overflow: hidden;
+        }
+        .video-card__thumb {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.95;
+            filter: saturate(1.12) brightness(0.85);
+            transition: transform 0.35s ease, opacity 0.35s ease;
+        }
+        .video-card:hover .video-card__thumb {
+            transform: scale(1.04);
+            opacity: 1;
+        }
+        /* Subtle animated waveform pattern inside video placeholder */
+        .video-card__waveform {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 40%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 3px;
+            padding: 0 20px;
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        .video-card__waveform .bar {
+            width: 4px;
+            border-radius: 2px;
+            background: var(--cyan-dim);
+            animation: waveform-bar 1.6s ease-in-out infinite;
+            opacity: 0.6;
+        }
+        .video-card__waveform .bar:nth-child(1) {
+            height: 30%;
+            animation-delay: 0s;
+        }
+        .video-card__waveform .bar:nth-child(2) {
+            height: 55%;
+            animation-delay: 0.12s;
+        }
+        .video-card__waveform .bar:nth-child(3) {
+            height: 40%;
+            animation-delay: 0.24s;
+        }
+        .video-card__waveform .bar:nth-child(4) {
+            height: 70%;
+            animation-delay: 0.36s;
+        }
+        .video-card__waveform .bar:nth-child(5) {
+            height: 50%;
+            animation-delay: 0.48s;
+        }
+        .video-card__waveform .bar:nth-child(6) {
+            height: 85%;
+            animation-delay: 0.6s;
+        }
+        .video-card__waveform .bar:nth-child(7) {
+            height: 60%;
+            animation-delay: 0.72s;
+        }
+        .video-card__waveform .bar:nth-child(8) {
+            height: 45%;
+            animation-delay: 0.84s;
+        }
+        .video-card__waveform .bar:nth-child(9) {
+            height: 75%;
+            animation-delay: 0.96s;
+        }
+        .video-card__waveform .bar:nth-child(10) {
+            height: 35%;
+            animation-delay: 1.08s;
+        }
+        .video-card__waveform .bar:nth-child(11) {
+            height: 65%;
+            animation-delay: 1.2s;
+        }
+        .video-card__waveform .bar:nth-child(12) {
+            height: 50%;
+            animation-delay: 1.32s;
+        }
+        @keyframes waveform-bar {
+            0%,
+            100% {
+                transform: scaleY(0.5);
+                opacity: 0.3;
+            }
+            50% {
+                transform: scaleY(1.3);
+                opacity: 0.9;
+            }
+        }
+        .video-card__play-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all var(--transition-smooth);
+            z-index: 2;
+            pointer-events: none;
+        }
+        .video-card:hover .video-card__play-icon {
+            border-color: var(--cyan);
+            box-shadow: var(--shadow-cyan-strong);
+            background: rgba(0, 224, 255, 0.15);
+        }
+        .video-card__play-icon::after {
+            content: '';
+            display: block;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 10px 0 10px 18px;
+            border-color: transparent transparent transparent #fff;
+            margin-left: 4px;
+            transition: border-color var(--transition-fast);
+        }
+        .video-card:hover .video-card__play-icon::after {
+            border-color: transparent transparent transparent var(--cyan-bright);
+        }
+        .video-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(4, 9, 18, 0.92);
+            backdrop-filter: blur(12px);
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .video-modal--open {
+            display: flex;
+        }
+        .video-modal__panel {
+            position: relative;
+            width: min(1100px, calc(100vw - 48px));
+            max-width: calc(100vw - 48px);
+            max-height: 90vh;
+            padding: 20px;
+            border-radius: var(--radius-xl);
+            background: rgba(10, 12, 16, 0.96);
+            box-shadow: 0 0 60px rgba(0, 224, 255, 0.15);
+            box-sizing: border-box;
+        }
+        .video-modal__player {
+            width: 100%;
+            max-width: 100%;
+            aspect-ratio: 16 / 9;
+            max-height: min(calc(90vh - 48px), calc(100vw * 9 / 16));
+            border-radius: 16px;
+            overflow: hidden;
+            background: #000;
+            position: relative;
+        }
+        .video-modal__player iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+        }
+        .video-modal__close {
+            position: absolute;
+            top: 18px;
+            right: 18px;
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--white);
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            transition: background var(--transition-fast);
+        }
+        .video-modal__close:hover {
+            background: rgba(0, 224, 255, 0.15);
+        }
+        .video-modal__close::before,
+        .video-modal__close::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 2px;
+            background: var(--white);
+        }
+        .video-modal__close::before {
+            transform: rotate(45deg);
+        }
+        .video-modal__close::after {
+            transform: rotate(-45deg);
+        }
+        .video-card__duration {
+            position: absolute;
+            bottom: 12px;
+            right: 14px;
+            background: rgba(0, 0, 0, 0.75);
+            color: #ccc;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            padding: 4px 10px;
+            border-radius: 4px;
+            letter-spacing: 0.04em;
+            z-index: 2;
+            pointer-events: none;
+        }
+        .video-card__body {
+            padding: 16px 18px 18px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .video-card__tag {
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            color: var(--cyan-dim);
+            margin-bottom: 6px;
+        }
+        .video-card__caption {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            line-height: 1.4;
+            letter-spacing: -0.005em;
+        }
+
+        /* ─── PILLARS ───────────────────────────────────── */
+        .pillars-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+        }
+        @media (max-width: 1100px) {
+            .pillars-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 16px;
+            }
+        }
+        @media (max-width: 600px) {
+            .pillars-grid {
+                grid-template-columns: 1fr;
+                gap: 14px;
+            }
+        }
+
+        .pillar-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 26px 24px 28px;
+            transition: all var(--transition-smooth);
+            position: relative;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .pillar-card:hover {
+            border-color: var(--border-glow);
+            box-shadow: var(--shadow-card-hover);
+            transform: translateY(-3px);
+            background: var(--bg-card-hover);
+        }
+        .pillar-card__icon {
+            width: 42px;
+            height: 42px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            flex-shrink: 0;
+            background: rgba(0, 224, 255, 0.08);
+            border: 1px solid var(--border-glow);
+            color: var(--cyan);
+            transition: all var(--transition-smooth);
+        }
+        .pillar-card:hover .pillar-card__icon {
+            background: rgba(0, 224, 255, 0.14);
+            box-shadow: 0 0 18px var(--cyan-glow);
+        }
+        .pillar-card__title {
+            font-weight: 700;
+            font-size: 1.05rem;
+            color: var(--text-primary);
+            letter-spacing: -0.01em;
+            line-height: 1.3;
+        }
+        .pillar-card__list {
+            list-style: none;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            font-size: 0.88rem;
+            color: var(--text-tertiary);
+            line-height: 1.5;
+        }
+        .pillar-card__list li {
+            padding-left: 16px;
+            position: relative;
+        }
+        .pillar-card__list li::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 8px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--cyan-dim);
+            opacity: 0.7;
+            transition: all var(--transition-fast);
+        }
+        .pillar-card:hover .pillar-card__list li::before {
+            opacity: 1;
+            box-shadow: 0 0 6px var(--cyan-glow);
+        }
+
+        /* ─── CLOSING SECTION ───────────────────────────── */
+        .closing {
+            text-align: center;
+        }
+        .closing__headline {
+            margin-bottom: 14px;
+        }
+        .closing__subtext {
+            max-width: 500px;
+            margin: 0 auto 28px;
+            color: var(--text-secondary);
+            font-size: 1.05rem;
+        }
+        .closing__audit-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0, 224, 255, 0.07);
+            border: 1px solid var(--border-glow);
+            border-radius: 50px;
+            padding: 10px 22px;
+            margin-bottom: 36px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--cyan-bright);
+            letter-spacing: 0.02em;
+        }
+        .calendly-wrapper {
+            max-width: 700px;
+            margin: 0 auto;
+            border-radius: var(--radius-xl);
+            overflow: hidden;
+            border: 1px solid var(--border-subtle);
+            box-shadow: var(--shadow-card);
+            background: var(--bg-card);
+            transition: all var(--transition-smooth);
+        }
+        .calendly-wrapper:hover {
+            border-color: var(--border-glow);
+            box-shadow: var(--shadow-card-hover);
+        }
+        .calendly-inline-widget {
+            min-width: 320px;
+            height: 620px;
+            border: none;
+        }
+        @media (max-width: 600px) {
+            .calendly-inline-widget {
+                height: 520px;
+            }
+        }
+
+        /* ─── FOOTER ────────────────────────────────────── */
+        .footer {
+            text-align: center;
+            padding: 36px 0;
+            border-top: 1px solid var(--border-subtle);
+            position: relative;
+            z-index: 1;
+        }
+        .footer__text {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+        .footer__text span {
+            color: var(--cyan-dim);
+        }
+
+        /* ─── SCROLL REVEAL ─────────────────────────────── */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        .reveal.revealed {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .reveal-delay-1 {
+            transition-delay: 0.05s;
+        }
+        .reveal-delay-2 {
+            transition-delay: 0.12s;
+        }
+        .reveal-delay-3 {
+            transition-delay: 0.19s;
+        }
+        .reveal-delay-4 {
+            transition-delay: 0.26s;
+        }
+        .reveal-delay-5 {
+            transition-delay: 0.33s;
+        }
+        .reveal-delay-6 {
+            transition-delay: 0.4s;
+        }
+
+        /* ─── MOUSE GLOW TRAIL ──────────────────────────── */
+        .glow-cursor {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 224, 255, 0.06) 0%, transparent 70%);
+            transform: translate(-50%, -50%);
+            transition: opacity 0.4s ease;
+            opacity: 0;
+        }
+        @media (max-width: 768px) {
+            .glow-cursor {
+                display: none;
+            }
+        }
+
+        /* ─── RESPONSIVE ADJUSTMENTS ────────────────────── */
+        @media (max-width: 768px) {
+            .site-nav__inner {
+                min-height: 64px;
+                flex-wrap: wrap;
+                gap: 0;
+            }
+            .site-nav__brand {
+                font-size: 0.88rem;
+            }
+            .site-nav__mark {
+                width: 32px;
+                height: 32px;
+            }
+            .site-nav__toggle {
+                display: grid;
+            }
+            .site-nav__links {
+                width: 100%;
+                max-height: 0;
+                overflow: hidden;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 6px;
+                transition: max-height var(--transition-smooth), padding var(--transition-smooth);
+            }
+            .site-nav--open .site-nav__links {
+                max-height: 320px;
+                padding: 12px 0 16px;
+            }
+            .site-nav__link {
+                width: 100%;
+                padding: 12px 14px;
+                border-radius: var(--radius);
+                background: rgba(255, 255, 255, 0.025);
+            }
+            .site-nav__cta {
+                justify-content: center;
+                margin-top: 4px;
+                background: var(--cyan);
+                color: #000;
+            }
+            .section--hero {
+                padding: 60px 0 50px;
+                min-height: auto;
+            }
+            .section {
+                padding: 50px 0;
+            }
+            .hero__actions {
+                flex-direction: column;
+                align-items: center;
+            }
+            .btn--lg {
+                padding: 15px 28px;
+                font-size: 0.95rem;
+            }
+            .video-card__player {
+                aspect-ratio: 16 / 9;
+            }
+            .container {
+                padding: 0 18px;
+            }
+            .video-modal {
+                padding: 12px 8px 16px;
+            }
+            .video-modal__panel {
+                width: 100%;
+                max-width: calc(100vw - 24px);
+                max-height: calc(100vh - 24px);
+                padding: 16px;
+                border-radius: 18px;
+            }
+            .video-modal__player {
+                width: 100%;
+                max-width: 100%;
+                height: min(70vh, 520px);
+                max-height: calc(100vh - 96px);
+                max-height: calc(100svh - 96px);
+                margin: 0 auto;
+            }
+            .video-modal__player iframe {
+                width: 100%;
+                height: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ─── MOUSE GLOW TRAIL ────────────────────────────── -->
+    <div class="glow-cursor" id="glowCursor"></div>
+
+    <nav class="site-nav" id="siteNav" aria-label="Primary navigation">
+        <div class="container container--wide site-nav__inner">
+            <a class="site-nav__brand" href="#hero" aria-label="Khan Neural Systems home">
+                <span class="site-nav__mark">KNS</span>
+                <span>Khan Neural</span>
+            </a>
+            <button class="site-nav__toggle" id="siteNavToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="siteNavLinks">
+                <span class="site-nav__toggle-lines"></span>
+            </button>
+            <div class="site-nav__links" id="siteNavLinks">
+                <a class="site-nav__link" href="#hero">Home</a>
+                <a class="site-nav__link" href="#vault">Evidence</a>
+                <a class="site-nav__link" href="#pillars">Pillars</a>
+                <a class="site-nav__link site-nav__cta btn btn--primary" href="#closing">Book Audit</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ══════════════════════════════════════════════════════
+    SECTION 1: HERO
+    ══════════════════════════════════════════════════════ -->
+    <section class="section section--hero" id="hero">
+        <div class="container container--narrow hero">
+            <div class="reveal">
+                <div class="hero__badge">
+                    <span class="pulse-dot"></span> Khan Neural Systems
+                </div>
+            </div>
+            <div class="reveal reveal-delay-1">
+                <h1 class="heading-xl hero__headline">
+                    THE ARCHITECTURE<br>OF <span class="highlight-cyan highlight-glow">AUTOMATION</span>.
+                </h1>
+            </div>
+            <div class="reveal reveal-delay-2">
+                <p class="hero__subheadline">
+                    Deploy a digital workforce that doesn't sleep, never quits, and scales your revenue for
+                </p>
+                <div class="hero__price-tag">$0.50 / hour</div>
+            </div>
+            <div class="reveal reveal-delay-3 hero__actions">
+                <a href="#vault" class="btn btn--primary btn--lg">
+                    View the Evidence Vault
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </a>
+                <a href="#closing" class="btn btn--outline btn--lg">
+                    Book Sovereignty Audit
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- ══════════════════════════════════════════════════════
+    SECTION 2: THE EVIDENCE VAULT
+    ══════════════════════════════════════════════════════ -->
+    <section class="section section--vault" id="vault">
+        <div class="container container--wide">
+            <div class="section-header reveal">
+                <span class="section-header__overline">Evidence Vault</span>
+                <h2 class="heading-lg section-header__title">
+                    See the <span class="highlight-cyan">Dominance</span> in Action
+                </h2>
+                <p class="section-header__subtitle">
+                    High-impact, 60-second demonstrations of our digital workforce executing at scale.
+                </p>
+            </div>
+
+            <div class="video-grid">
+                <!-- Column 1: The Identity -->
+                <div class="video-card reveal reveal-delay-1" data-video-id="JReWyKndh88">
+                    <div class="video-card__player">
+                        <div class="video-card__player-inner">
+                            <img class="video-card__thumb" src="https://img.youtube.com/vi/JReWyKndh88/hqdefault.jpg" alt="Identity preview">
+                            <div class="video-card__waveform">
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                            </div>
+                            <div class="video-card__play-icon"></div>
+                            <span class="video-card__duration">0:40</span>
+                        </div>
+                    </div>
+                    <div class="video-card__body">
+                        <span class="video-card__tag">The Identity</span>
+                        <p class="video-card__caption">Custom AI Avatars for hyper-personalized outreach at scale.</p>
+                    </div>
+                </div>
+
+                <!-- Column 2: The Sales Floor -->
+                <div class="video-card reveal reveal-delay-2" data-video-id="1eFpmf1RzWE">
+                    <div class="video-card__player">
+                        <div class="video-card__player-inner">
+                            <img class="video-card__thumb" src="https://img.youtube.com/vi/1eFpmf1RzWE/hqdefault.jpg" alt="Sales floor preview">
+                            <div class="video-card__waveform">
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                            </div>
+                            <div class="video-card__play-icon"></div>
+                            <span class="video-card__duration">0:35</span>
+                        </div>
+                    </div>
+                    <div class="video-card__body">
+                        <span class="video-card__tag">The Sales Floor</span>
+                        <p class="video-card__caption">24/7 Voice Agents booking appointments without human intervention.</p>
+                    </div>
+                </div>
+
+                <!-- Column 3: The Operational Brain -->
+                <!-- <div class="video-card reveal reveal-delay-3" data-video-id="kJQP7kiw5Fk">
+                    <div class="video-card__player">
+                        <div class="video-card__player-inner">
+                            <img class="video-card__thumb" src="https://img.youtube.com/vi/kJQP7kiw5Fk/hqdefault.jpg" alt="Operations preview">
+                            <div class="video-card__waveform">
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                            </div>
+                            <div class="video-card__play-icon"></div>
+                            <span class="video-card__duration">0:45</span>
+                        </div>
+                    </div>
+                    <div class="video-card__body">
+                        <span class="video-card__tag">The Operational Brain</span>
+                        <p class="video-card__caption">Neural workflows resolving 90% of technical tickets in seconds.</p>
+                    </div>
+                </div> -->
+
+                <!-- Column 4: AI Agent Builder -->
+                <div class="video-card reveal reveal-delay-4" data-video-id="iTkYY0xSIDc">
+                    <div class="video-card__player">
+                        <div class="video-card__player-inner">
+                            <img class="video-card__thumb" src="https://img.youtube.com/vi/iTkYY0xSIDc/hqdefault.jpg" alt="AI builder preview">
+                            <div class="video-card__waveform">
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                            </div>
+                            <div class="video-card__play-icon"></div>
+                            <span class="video-card__duration">0:50</span>
+                        </div>
+                    </div>
+                    <div class="video-card__body">
+                        <span class="video-card__tag">AI Agent Builder</span>
+                        <p class="video-card__caption">A smart assembly kit for AI workers — built with Google ADK.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="video-modal" id="videoModal" aria-hidden="true">
+        <div class="video-modal__panel" role="dialog" aria-modal="true" aria-label="Video preview">
+            <button class="video-modal__close" id="videoModalClose" aria-label="Close video"></button>
+            <div class="video-modal__player">
+                <iframe id="videoModalPlayer" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen title="Video preview"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <!-- ══════════════════════════════════════════════════════
+    SECTION 3: CORE SERVICE PILLARS
+    ══════════════════════════════════════════════════════ -->
+    <section class="section section--pillars" id="pillars">
+        <div class="container container--wide">
+            <div class="section-header reveal">
+                <span class="section-header__overline">Core Architecture</span>
+                <h2 class="heading-lg section-header__title">
+                    Four <span class="highlight-cyan">Pillars</span> of Execution
+                </h2>
+                <p class="section-header__subtitle">
+                    Minimalist systems. Maximum throughput. Every pillar engineered for revenue velocity.
+                </p>
+            </div>
+
+            <div class="pillars-grid">
+                <!-- Pillar 1 -->
+                <div class="pillar-card reveal reveal-delay-1">
+                    <div class="pillar-card__icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="12" y1="8" x2="12" y2="16"/></svg>
+                    </div>
+                    <h3 class="pillar-card__title">The Digital Workforce</h3>
+                    <ul class="pillar-card__list">
+                        <li>AI Voice Agents</li>
+                        <li>24/7 Customer Intake</li>
+                        <li>Outbound Appointment Setters</li>
+                    </ul>
+                </div>
+
+                <!-- Pillar 2 -->
+                <div class="pillar-card reveal reveal-delay-2">
+                    <div class="pillar-card__icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </div>
+                    <h3 class="pillar-card__title">Strategic Intelligence</h3>
+                    <ul class="pillar-card__list">
+                        <li>Claude Workflow Integration</li>
+                        <li>Private Data Training</li>
+                        <li>Automated SOPs</li>
+                    </ul>
+                </div>
+
+                <!-- Pillar 3 -->
+                <div class="pillar-card reveal reveal-delay-3">
+                    <div class="pillar-card__icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    </div>
+                    <h3 class="pillar-card__title">Automated Growth</h3>
+                    <ul class="pillar-card__list">
+                        <li>AI Lead Generation</li>
+                        <li>Personalized Avatar Campaigns</li>
+                        <li>Automated Follow-up Systems</li>
+                    </ul>
+                </div>
+
+                <!-- Pillar 4 -->
+                <div class="pillar-card reveal reveal-delay-4">
+                    <div class="pillar-card__icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></svg>
+                    </div>
+                    <h3 class="pillar-card__title">Sovereign Infrastructure</h3>
+                    <ul class="pillar-card__list">
+                        <li>On-Prem &amp; Offline AI</li>
+                        <li>100% Air-Gapped Security</li>
+                        <li>Zero Third-Party Exposure</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- ══════════════════════════════════════════════════════
+    SECTION 4: CLOSING / CAPTURE
+    ══════════════════════════════════════════════════════ -->
+    <section class="section section--closing" id="closing">
+        <div class="container container--narrow closing">
+            <div class="reveal">
+                <h2 class="heading-lg closing__headline">
+                    One automation away from <span class="highlight-cyan highlight-glow">sovereignty</span>.
+                </h2>
+            </div>
+            <div class="reveal reveal-delay-1">
+                <p class="closing__subtext">
+                    Secure your 15-minute <strong>"Sovereignty Audit"</strong> with Khan Neural Systems and discover exactly where automation can 10x your throughput.
+                </p>
+                <div class="closing__audit-badge">
+                    <span class="pulse-dot"></span> Limited Slots Available — Free Audit
+                </div>
+            </div>
+            <div class="reveal reveal-delay-2 calendly-wrapper">
+                <!-- Calendly inline widget -->
+                <div class="calendly-inline-widget"
+                data-url="https://calendly.com/haris-khan-0694/30min"
+                style="min-width:320px;height:620px;">
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════
+FOOTER
+══════════════════════════════════════════════════════ -->
+<footer class="footer">
+    <div class="container">
+        <p class="footer__text">
+            Khan Neural Systems <span>© 2026</span>. Built for Revenue.
+        </p>
+    </div>
+</footer>
+
+<!-- ─── CALENDLY SCRIPT ──────────────────────────────── -->
+<script src="https://assets.calendly.com/assets/external/widget.js" async>
+</script>
+
+<!-- ─── INTERNAL JS ──────────────────────────────────── -->
+<script>
+    (function() {
+        // ── SCROLL REVEAL (Intersection Observer) ──────
+        const revealElements = document.querySelectorAll('.reveal');
+        const observerOptions = {
+            root: null,
+            rootMargin: '0px 0px -40px 0px',
+            threshold: 0.1
+        };
+
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('revealed');
+                    revealObserver.unobserve(entry.target);
+                }
+            });
+        }, observerOptions);
+
+        revealElements.forEach(el => revealObserver.observe(el));
+
+        // ── MOUSE GLOW TRAIL ────────────────────────────
+        const glowCursor = document.getElementById('glowCursor');
+        if (glowCursor && window.innerWidth > 768) {
+            let mouseX = -300;
+            let mouseY = -300;
+            let currentX = -300;
+            let currentY = -300;
+            let isMoving = false;
+            let moveTimeout;
+
+            document.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+                isMoving = true;
+                glowCursor.style.opacity = '1';
+                clearTimeout(moveTimeout);
+                moveTimeout = setTimeout(() => {
+                    isMoving = false;
+                    glowCursor.style.opacity = '0';
+                }, 800);
+            });
+
+            document.addEventListener('mouseleave', () => {
+                glowCursor.style.opacity = '0';
+            });
+
+            document.addEventListener('mouseenter', () => {
+                if (isMoving) glowCursor.style.opacity = '1';
+            });
+
+            function animateGlow() {
+                currentX += (mouseX - currentX) * 0.08;
+                currentY += (mouseY - currentY) * 0.08;
+                glowCursor.style.left = currentX + 'px';
+                glowCursor.style.top = currentY + 'px';
+                requestAnimationFrame(animateGlow);
+            }
+            animateGlow();
+        }
+
+        // ── VIDEO CARD CLICK HANDLERS ──────────────────
+        const videoModal = document.getElementById('videoModal');
+        const videoModalClose = document.getElementById('videoModalClose');
+        const videoModalPlayer = document.getElementById('videoModalPlayer');
+
+        function openVideoModal(videoId) {
+            if (!videoId) return;
+            const origin = window.location.origin === 'null' ? 'http://localhost' : window.location.origin;
+            const hideFullscreen = window.matchMedia('(max-width: 768px)').matches;
+            const embedUrl = `https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1&fs=${hideFullscreen ? '0' : '1'}&origin=${encodeURIComponent(origin)}`;
+            videoModalPlayer.src = embedUrl;
+            videoModal.classList.add('video-modal--open');
+            videoModal.setAttribute('aria-hidden', 'false');
+        }
+
+        function closeVideoModal() {
+            videoModal.classList.remove('video-modal--open');
+            videoModal.setAttribute('aria-hidden', 'true');
+            videoModalPlayer.src = 'about:blank';
+        }
+
+        const videoCards = document.querySelectorAll('.video-card');
+        videoCards.forEach((card, index) => {
+            card.addEventListener('click', () => {
+                const playIcon = card.querySelector('.video-card__play-icon');
+                if (playIcon) {
+                    playIcon.style.transform = 'translate(-50%, -50%) scale(1.15)';
+                    playIcon.style.boxShadow = '0 0 35px rgba(0,240,255,0.6), 0 0 70px rgba(0,224,255,0.3)';
+                    playIcon.style.borderColor = 'var(--cyan-bright)';
+                    setTimeout(() => {
+                        playIcon.style.transform = 'translate(-50%, -50%) scale(1)';
+                        playIcon.style.boxShadow = '';
+                        playIcon.style.borderColor = '';
+                    }, 350);
+                }
+                card.style.borderColor = 'var(--cyan)';
+                card.style.boxShadow = '0 0 40px rgba(0,224,255,0.25), 0 0 80px rgba(0,224,255,0.1)';
+                setTimeout(() => {
+                    card.style.borderColor = '';
+                    card.style.boxShadow = '';
+                }, 500);
+
+                const videoId = card.dataset.videoId;
+                if (videoId) {
+                    openVideoModal(videoId);
+                }
+                console.log(`Video card ${index + 1} clicked — ready for video playback integration.`);
+            });
+        });
+
+        videoModalClose.addEventListener('click', closeVideoModal);
+        videoModal.addEventListener('click', (event) => {
+            if (event.target === videoModal) {
+                closeVideoModal();
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && videoModal.classList.contains('video-modal--open')) {
+                closeVideoModal();
+            }
+        });
+
+        // ── SMOOTH SCROLL FOR ANCHOR LINKS ──────────────
+        // -- MOBILE NAVIGATION --
+        const siteNav = document.getElementById('siteNav');
+        const siteNavToggle = document.getElementById('siteNavToggle');
+        const siteNavLinks = document.querySelectorAll('.site-nav__link');
+
+        function closeSiteNav() {
+            if (!siteNav || !siteNavToggle) return;
+            siteNav.classList.remove('site-nav--open');
+            siteNavToggle.setAttribute('aria-expanded', 'false');
+            siteNavToggle.setAttribute('aria-label', 'Open navigation');
+        }
+
+        if (siteNav && siteNavToggle) {
+            siteNavToggle.addEventListener('click', () => {
+                const isOpen = siteNav.classList.toggle('site-nav--open');
+                siteNavToggle.setAttribute('aria-expanded', String(isOpen));
+                siteNavToggle.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
+            });
+            siteNavLinks.forEach(link => {
+                link.addEventListener('click', closeSiteNav);
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') {
+                    closeSiteNav();
+                }
+            });
+        }
+
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                const targetId = this.getAttribute('href');
+                if (targetId === '#') return;
+                const target = document.querySelector(targetId);
+                if (target) {
+                    e.preventDefault();
+                    const offset = (siteNav ? siteNav.offsetHeight : 0) + 18;
+                    const targetPosition = target.getBoundingClientRect().top + window.pageYOffset -
+                        offset;
+                    window.scrollTo({
+                        top: targetPosition,
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+
+        // ── INITIAL LOAD: ensure hero elements trigger ──
+        // Force a quick check for any reveal elements already in view
+        setTimeout(() => {
+            revealElements.forEach(el => {
+                const rect = el.getBoundingClientRect();
+                if (rect.top < window.innerHeight && rect.bottom > 0) {
+                    el.classList.add('revealed');
+                    revealObserver.unobserve(el);
+                }
+            });
+        }, 150);
+
+        console.log('%c🏗️ Khan Neural Systems %c— The Architecture of Automation %cReady.',
+            'color: #00e0ff; font-weight: bold; font-size: 1.1em;',
+            'color: #b0b5bd;',
+            'color: #6b7280;');
+        console.log('%c📡 Sovereignty Audit bookings active. %cCalendly embedded.',
+            'color: #00e676;',
+            'color: #b0b5bd;');
+    })();
+</script>
+</body>
+</html>
